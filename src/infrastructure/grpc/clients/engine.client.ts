@@ -1,5 +1,6 @@
 import * as grpc from '@grpc/grpc-js';
 import * as engineProto from '../../../contracts/proto/engine';
+import * as battleProto from '../../../contracts/proto/battle';
 import grpcConfig from '../config';
 import {GrpcClientManager} from '@shared/grpc-client-manager';
 
@@ -16,6 +17,13 @@ export class EngineClient {
                     grpc.credentials.createInsecure(),
                 ),
         );
+    }
+
+    async join(
+        request: engineProto.BattleJoinRequest,
+        metadata: grpc.Metadata = new grpc.Metadata(),
+    ): Promise<battleProto.BattleResponse | null> {
+        return this.manager.call((client, callback) => client.join(request, metadata, callback));
     }
 }
 

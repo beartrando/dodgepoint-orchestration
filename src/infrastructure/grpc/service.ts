@@ -50,6 +50,7 @@ export class GrpcService {
     private registerOrchestrationService() {
         this.server.addService(orchestrationProto.OrchestrationService, {
             proxy: this.orchestrationHandler.proxy.bind(this.orchestrationHandler),
+            joinBattle: this.orchestrationHandler.joinBattle.bind(this.orchestrationHandler),
         });
     }
 

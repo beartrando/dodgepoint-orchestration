@@ -1,3 +1,5 @@
+import JoinBattleUseCase from "../application/use-cases/battle/join-battle";
+import engineClient from "../infrastructure/grpc/clients/engine.client";
 import DbService from "../infrastructure/db/service";
 import MessageService from "../infrastructure/message/service";
 import JobService from "../infrastructure/job/service";
@@ -74,7 +76,9 @@ function buildApplication() {
 
     const router = new Router(authRoutes, profileRoutes);
 //
-    const orchestrationHandler = new OrchestrationHandler(router);
+    const joinBattleUseCase = new JoinBattleUseCase(engineClient);
+
+    const orchestrationHandler = new OrchestrationHandler(router, joinBattleUseCase);
     const healthHandler = new HealthHandler(healthUseCase, statusUseCase, livezUseCase, readyzUseCase);
 
     const grpcService = new GrpcService(grpcConfig.port, orchestrationHandler, healthHandler);
