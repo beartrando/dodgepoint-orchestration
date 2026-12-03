@@ -2,6 +2,7 @@ import * as orchestrationProto from '../../contracts/proto/orchestration';
 import * as errorProto from '../../contracts/proto/common/error';
 import AuthRoutes from "./routes/auth.routes";
 import ProfileRoutes from "./routes/profile.routes";
+import BattleRoutes from "./routes/battle.routes";
 import {TokenExpiredError} from 'jsonwebtoken';
 
 // const withAuth = (req: Request, res: Response, next: NextFunction) => {
@@ -41,9 +42,11 @@ export class Router {
     constructor(
         public readonly authRoutes: AuthRoutes,
         public readonly profileRoutes: ProfileRoutes,
+        public readonly battleRoutes: BattleRoutes,
     ) {
         authRoutes.register(this);
         profileRoutes.register(this);
+        battleRoutes.register(this);
     }
 
     public get(path: string, handler: RouteHandler, authorizationRequired: boolean = true): void {
