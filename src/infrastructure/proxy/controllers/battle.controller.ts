@@ -12,6 +12,9 @@ import type JobService from "../../job/service";
 
 type BattleIdBody = { battleId?: string };
 
+/** Тело initBattle: бот сообщает о себе сам (type = PARTICIPANT_TYPE_BOT или 1). */
+type BattleInitBody = BattleIdBody & { type?: string | number };
+
 /** Сообщение bot.connecting-request: подключить бота к битве. */
 export type BotConnectingRequest = { battleId: string };
 
@@ -37,7 +40,7 @@ export class BattleController {
         request: orchestrationProto.ProxyRequest,
     ): Promise<orchestrationProto.ProxyResponse> {
         const profileId = await this.profileId(request);
-        const {battleId = ""} = parseBody<BattleIdBody>(request.body);
+        const {battleId = "", type} = parseBody<BattleInitBody>(request.body);
 
         const active = await this.battleClient.findActiveProperties({profileId, battleId});
 
@@ -45,7 +48,11 @@ export class BattleController {
             return this.responseAdapter.ok(active);
         }
 
-        return this.responseAdapter.ok(await this.matchmakingClient.init({profileId, battleId}));
+        return this.responseAdapter.ok(await this.matchmakingClient.init({
+            profileId,
+            battleId,
+            type: participantType(type),
+        }));
     }
 
     async get(
@@ -105,6 +112,19 @@ export class BattleController {
 
         return response.profile.id;
     }
+}
+
+/** Неизвестное или пустое значение — человек (UNSPECIFIED). */
+function participantType(type: string | number | undefined): battleProto.ParticipantType {
+    if (type === undefined || type === null || type === "") {
+        return battleProto.ParticipantType.PARTICIPANT_TYPE_UNSPECIFIED;
+    }
+
+    const value = battleProto.participantTypeFromJSON(type);
+
+    return value === battleProto.ParticipantType.UNRECOGNIZED
+        ? battleProto.ParticipantType.PARTICIPANT_TYPE_UNSPECIFIED
+        : value;
 }
 
 export default BattleController;

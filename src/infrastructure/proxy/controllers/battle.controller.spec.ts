@@ -6,6 +6,7 @@ import type {BattleClient} from "../../grpc/clients/battle.client";
 import type {MatchmakingClient} from "../../grpc/clients/matchmaking.client";
 import type JobService from "../../job/service";
 import * as orchestrationProto from "../../../contracts/proto/orchestration";
+import * as battleProto from "../../../contracts/proto/battle";
 
 const PROPERTIES = (id: string, status: number) => ({properties: {id, status, playerIds: ["p1"], botIds: []}});
 
@@ -65,7 +66,23 @@ describe("BattleController", () => {
         const body = json(await controller.init(request()));
 
         expect(body.properties.id).toBe("queued");
-        expect(matchmakingClient.init).toHaveBeenCalledWith({profileId: "p1", battleId: ""});
+        expect(matchmakingClient.init).toHaveBeenCalledWith({
+            profileId: "p1",
+            battleId: "",
+            type: battleProto.ParticipantType.PARTICIPANT_TYPE_UNSPECIFIED,
+        });
+    });
+
+    test.each([
+        ["PARTICIPANT_TYPE_BOT", battleProto.ParticipantType.PARTICIPANT_TYPE_BOT],
+        [1, battleProto.ParticipantType.PARTICIPANT_TYPE_BOT],
+        ["garbage", battleProto.ParticipantType.PARTICIPANT_TYPE_UNSPECIFIED],
+    ])("initBattle: type = %p передаётся в matchmaking", async (type, expected) => {
+        const {controller, matchmakingClient} = build();
+
+        await controller.init(request({battleId: "b1", type}));
+
+        expect(matchmakingClient.init).toHaveBeenCalledWith({profileId: "p1", battleId: "b1", type: expected});
     });
 
     test("getProperties по id битвы", async () => {
