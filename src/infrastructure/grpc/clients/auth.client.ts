@@ -32,6 +32,10 @@ export class AuthClient {
     async get(request: authProto.UserIdRequest, metadata: grpc.Metadata): Promise<authProto.UserResponse | null> {
         return this.manager.call((client, callback) => client.get(request, metadata, callback));
     }
+
+    async updateEmail(request: authProto.UpdateEmailRequest, metadata: grpc.Metadata): Promise<authProto.UserResponse | null> {
+        return this.manager.call((client, callback) => client.updateEmail(request, metadata, callback));
+    }
 }
 
 const authClient = new AuthClient(grpcConfig.serviceAuthUrl);

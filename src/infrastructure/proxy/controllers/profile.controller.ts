@@ -8,6 +8,8 @@ import GetProfileUseCase from "../../../application/use-cases/profile/get-profil
 import AuthService from "../../auth/service";
 import ProfileId from "../../../domain/profile/value-objects/profile-id.vo";
 import logger from "@shared/logger";
+import parseBody from "../utils/parse-body";
+import UpdateProfileUseCase, {UpdateProfileInput} from "../../../application/use-cases/profile/update-profile";
 
 export class ProfileController {
 
@@ -16,6 +18,7 @@ export class ProfileController {
         private readonly authService: AuthService,
         private readonly getProfileByUserUseCase: GetProfileByUserUseCase,
         private readonly getUseCase: GetProfileUseCase,
+        private readonly updateProfileUseCase: UpdateProfileUseCase,
     ) {
     }
 
@@ -48,6 +51,22 @@ export class ProfileController {
         const accessToken = jwtFromProxyRequest(request);
 
         const profileResp = await this.getUseCase.execute(new ProfileId(profileId), accessToken);
+
+        return this.responseAdapter.ok(profileResp);
+    }
+
+    async update(
+        request: orchestrationProto.ProxyRequest,
+    ): Promise<orchestrationProto.ProxyResponse> {
+        const accessToken = jwtFromProxyRequest(request);
+        this.authService.verifyAccessToken(accessToken);
+
+        const {nickname, avatar, email} = parseBody<Partial<UpdateProfileInput>>(request.body);
+
+        const profileResp = await this.updateProfileUseCase.execute(
+            {nickname: nickname ?? "", avatar: avatar ?? "", email},
+            accessToken,
+        );
 
         return this.responseAdapter.ok(profileResp);
     }

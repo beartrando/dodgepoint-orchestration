@@ -20,6 +20,7 @@ import GetProfileUseCase from "../application/use-cases/profile/get-profile";
 import AuthController from "../infrastructure/proxy/controllers/auth.controller";
 import ProfileController from "../infrastructure/proxy/controllers/profile.controller";
 import AuthRoutes from "../infrastructure/proxy/routes/auth.routes";
+import UpdateProfileUseCase from "../application/use-cases/profile/update-profile";
 import ProfileRoutes from "../infrastructure/proxy/routes/profile.routes";
 import Router from "../infrastructure/proxy/router";
 import OrchestrationHandler from "../infrastructure/grpc/handlers/orchestration.handler";
@@ -65,12 +66,14 @@ function buildApplication() {
 
     const getProfileUseCase = new GetProfileUseCase();
     const getProfileByUserUseCase = new GetProfileByUserUseCase();
+    const updateProfileUseCase = new UpdateProfileUseCase();
 
     const profileController = new ProfileController(
         responseAdapter,
         authService,
         getProfileByUserUseCase,
         getProfileUseCase,
+        updateProfileUseCase,
     );
 
     const authRoutes = new AuthRoutes(authController);
