@@ -21,7 +21,8 @@ export type BotConnectingRequest = { battleId: string };
 /**
  * Битва по HTTP. initBattle — вход в бой и heartbeat очереди: идущая битва, где
  * игрок активен (battle), иначе matchmaking (очередь, формирующаяся или идущая
- * битва, куда игрок принят). Свойства и состояние — по id битвы.
+ * битва, куда игрок принят; статус битвы — из battle, если она там уже есть).
+ * Свойства и состояние — по id битвы.
  */
 export class BattleController {
 
@@ -48,11 +49,13 @@ export class BattleController {
             return this.responseAdapter.ok(active);
         }
 
-        return this.responseAdapter.ok(await this.matchmakingClient.init({
+        const matched = await this.matchmakingClient.init({
             profileId,
             battleId,
             type: participantType(type),
-        }));
+        });
+
+        return this.responseAdapter.ok(await this.withBattleStatus(matched));
     }
 
     async get(
@@ -99,6 +102,32 @@ export class BattleController {
         }
 
         return this.responseAdapter.ok({});
+    }
+
+    /**
+     * Источник истины для статуса битвы — battle (DODGEPOINT-35). Matchmaking называет
+     * MATCHED и битву, которую только что сформировал, и идущую, куда добрал игрока
+     * (перезаход выбывшего). Если battle битву уже знает, статус берётся из battle;
+     * не знает (engine её ещё не принял) или не ответил — остаётся MATCHED.
+     */
+    private async withBattleStatus(
+        response: battleProto.BattlePropertiesResponse | null,
+    ): Promise<battleProto.BattlePropertiesResponse | null> {
+        const properties = response?.properties;
+
+        if (!properties?.id || properties.status !== battleProto.BattleStatus.MATCHED) {
+            return response;
+        }
+
+        const status = await this.battleClient.getProperties({battleId: properties.id})
+            .then((known) => known?.properties?.status)
+            .catch(() => undefined);
+
+        if (!status) {
+            return response;
+        }
+
+        return {...response, properties: {...properties, status}};
     }
 
     private async profileId(request: orchestrationProto.ProxyRequest): Promise<string> {

@@ -73,6 +73,45 @@ describe("BattleController", () => {
         });
     });
 
+    test("initBattle: добор в идущую битву — статус из battle, остальное из matchmaking (DODGEPOINT-35)", async () => {
+        const {controller, battleClient, matchmakingClient} = build();
+
+        matchmakingClient.init.mockResolvedValueOnce({properties: {id: "b1", status: 2, playerIds: ["p1", "p2"], botIds: []}});
+        battleClient.getProperties.mockResolvedValueOnce(PROPERTIES("b1", 4));
+
+        const body = json(await controller.init(request({battleId: "b1"})));
+
+        expect(battleClient.getProperties).toHaveBeenCalledWith({battleId: "b1"});
+        expect(body.properties.status).toBe(battleProto.BattleStatus.STARTED);
+        expect(body.properties.playerIds).toEqual(["p1", "p2"]);
+    });
+
+    test("initBattle: только что сформированная битва, battle её не знает — MATCHED", async () => {
+        const {controller, battleClient, matchmakingClient} = build();
+
+        matchmakingClient.init.mockResolvedValueOnce(PROPERTIES("new", 2));
+        battleClient.getProperties.mockResolvedValueOnce({});
+
+        expect(json(await controller.init(request())).properties.status).toBe(battleProto.BattleStatus.MATCHED);
+    });
+
+    test("initBattle: battle не ответил — ответ matchmaking без изменений", async () => {
+        const {controller, battleClient, matchmakingClient} = build();
+
+        matchmakingClient.init.mockResolvedValueOnce(PROPERTIES("b1", 2));
+        battleClient.getProperties.mockRejectedValueOnce(new Error("UNAVAILABLE"));
+
+        expect(json(await controller.init(request())).properties.status).toBe(battleProto.BattleStatus.MATCHED);
+    });
+
+    test("initBattle: очередь (не MATCHED) — battle не спрашиваем", async () => {
+        const {controller, battleClient} = build();
+
+        await controller.init(request());
+
+        expect(battleClient.getProperties).not.toHaveBeenCalled();
+    });
+
     test.each([
         ["PARTICIPANT_TYPE_BOT", battleProto.ParticipantType.PARTICIPANT_TYPE_BOT],
         [1, battleProto.ParticipantType.PARTICIPANT_TYPE_BOT],
