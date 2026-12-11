@@ -32,9 +32,9 @@ export class AuthController {
         request: orchestrationProto.ProxyRequest,
     ): Promise<orchestrationProto.ProxyResponse> {
 
-        const {deviceId, legacyDeviceId} = parseBody<authProto.AnonymousSignInRequest>(request.body);
+        const {deviceId} = parseBody<authProto.AnonymousSignInRequest>(request.body);
 
-        const resp = await this.anonymousSignInUseCase.execute(deviceId, legacyDeviceId ?? "");
+        const resp = await this.anonymousSignInUseCase.execute(deviceId);
 
         if (!resp) {
             throw new ServiceUnavailableError("Auth");
