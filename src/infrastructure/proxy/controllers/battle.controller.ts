@@ -12,8 +12,12 @@ import type JobService from "../../job/service";
 
 type BattleIdBody = { battleId?: string };
 
-/** Тело initBattle: бот сообщает о себе сам (type = PARTICIPANT_TYPE_BOT или 1). */
-type BattleInitBody = BattleIdBody & { type?: string | number };
+/**
+ * Тело initBattle: бот сообщает о себе сам (type = PARTICIPANT_TYPE_BOT или 1);
+ * rejoin — вернуться в battleId после своего выхода (TASK-19);
+ * noBots — кнопка «без ботов»: новая битва, в которую боты не заходят (TASK-21).
+ */
+type BattleInitBody = BattleIdBody & { type?: string | number; rejoin?: boolean; noBots?: boolean };
 
 /** Сообщение bot.connecting-request: подключить бота к битве. */
 export type BotConnectingRequest = { battleId: string };
@@ -41,7 +45,7 @@ export class BattleController {
         request: orchestrationProto.ProxyRequest,
     ): Promise<orchestrationProto.ProxyResponse> {
         const profileId = await this.profileId(request);
-        const {battleId = "", type} = parseBody<BattleInitBody>(request.body);
+        const {battleId = "", type, rejoin, noBots} = parseBody<BattleInitBody>(request.body);
 
         const active = await this.battleClient.findActiveProperties({profileId, battleId});
 
@@ -53,6 +57,8 @@ export class BattleController {
             profileId,
             battleId,
             type: participantType(type),
+            rejoin: rejoin === true,
+            noBots: noBots === true,
         });
 
         return this.responseAdapter.ok(await this.withBattleStatus(matched));

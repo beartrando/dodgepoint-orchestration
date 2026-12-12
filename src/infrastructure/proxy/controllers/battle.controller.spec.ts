@@ -70,6 +70,8 @@ describe("BattleController", () => {
             profileId: "p1",
             battleId: "",
             type: battleProto.ParticipantType.PARTICIPANT_TYPE_UNSPECIFIED,
+            rejoin: false,
+            noBots: false,
         });
     });
 
@@ -121,7 +123,23 @@ describe("BattleController", () => {
 
         await controller.init(request({battleId: "b1", type}));
 
-        expect(matchmakingClient.init).toHaveBeenCalledWith({profileId: "p1", battleId: "b1", type: expected});
+        expect(matchmakingClient.init).toHaveBeenCalledWith({profileId: "p1", battleId: "b1", type: expected, rejoin: false, noBots: false});
+    });
+
+    test("initBattle: rejoin = true передаётся в matchmaking (TASK-19)", async () => {
+        const {controller, matchmakingClient} = build();
+
+        await controller.init(request({battleId: "b1", rejoin: true}));
+
+        expect(matchmakingClient.init).toHaveBeenCalledWith(expect.objectContaining({battleId: "b1", rejoin: true}));
+    });
+
+    test("initBattle: noBots = true передаётся в matchmaking (TASK-21)", async () => {
+        const {controller, matchmakingClient} = build();
+
+        await controller.init(request({noBots: true}));
+
+        expect(matchmakingClient.init).toHaveBeenCalledWith(expect.objectContaining({battleId: "", noBots: true}));
     });
 
     test("getProperties по id битвы", async () => {
