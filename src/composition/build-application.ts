@@ -30,6 +30,11 @@ import jobConfig from "../infrastructure/job/config";
 import authConfig from "../infrastructure/auth/config";
 import AuthService from "../infrastructure/auth/service";
 import GetProfileByUserUseCase from "../application/use-cases/profile/get-profile-by-user";
+import GetProfileIdByUserUseCase from "../application/use-cases/profile/get-profile-id-by-user";
+import CacheService from "../infrastructure/cache/service";
+import cacheConfig from "../infrastructure/cache/config";
+import RedisProfileIdCache from "../infrastructure/cache/profile-id.cache";
+import ProfileIdMetrics from "../infrastructure/telemetry/profile-id.metrics";
 import messageConfig from "../infrastructure/message/configs/message.config";
 import messageProducersConfig from "../infrastructure/message/configs/producers.config";
 import ResponseAdapter from "../infrastructure/proxy/adapter/response";
@@ -40,6 +45,7 @@ function buildApplication() {
     const messageService = new MessageService(messageConfig);
     const jobService = new JobService(jobConfig, messageConfig, messageProducersConfig)
     const dbService = new DbService();
+    const cacheService = new CacheService(cacheConfig);
 
     const anonymousSignInUseCase = new AnonymousSignInUseCase();
     const getOrCreateProfileUseCase = new GetOrCreateProfileUseCase();
@@ -66,6 +72,11 @@ function buildApplication() {
 
     const getProfileUseCase = new GetProfileUseCase();
     const getProfileByUserUseCase = new GetProfileByUserUseCase();
+    const getProfileIdByUserUseCase = new GetProfileIdByUserUseCase(
+        getProfileByUserUseCase,
+        new RedisProfileIdCache(cacheService.client, cacheConfig.profileId),
+        new ProfileIdMetrics(),
+    );
     const updateProfileUseCase = new UpdateProfileUseCase();
 
     const profileController = new ProfileController(
@@ -82,7 +93,7 @@ function buildApplication() {
     const battleController = new BattleController(
         responseAdapter,
         authService,
-        getProfileByUserUseCase,
+        getProfileIdByUserUseCase,
         battleClient,
         matchmakingClient,
         jobService,
@@ -96,7 +107,7 @@ function buildApplication() {
     const healthHandler = new HealthHandler(healthUseCase, statusUseCase, livezUseCase, readyzUseCase);
 
     const grpcService = new GrpcService(grpcConfig.port, orchestrationHandler, healthHandler);
-    return new Application(grpcService, dbService, jobService, messageService);
+    return new Application(grpcService, dbService, jobService, messageService, cacheService);
 }
 
 

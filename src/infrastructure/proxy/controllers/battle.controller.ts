@@ -5,7 +5,9 @@ import parseQueryParams from "../utils/parse-query-params";
 import parseBody from "../utils/parse-body";
 import jwtFromProxyRequest from "../utils/jwt-from-proxy-request";
 import type AuthService from "../../auth/service";
-import type GetProfileByUserUseCase from "../../../application/use-cases/profile/get-profile-by-user";
+import type GetProfileIdByUserUseCase from "../../../application/use-cases/profile/get-profile-id-by-user";
+import type UserId from "../../../domain/user/value-objects/user-id.vo";
+import type SessionAccessToken from "../../../domain/session/value-objects/session-access-token.vo";
 import type {BattleClient} from "../../grpc/clients/battle.client";
 import type {MatchmakingClient} from "../../grpc/clients/matchmaking.client";
 import type JobService from "../../job/service";
@@ -27,14 +29,14 @@ export type BotConnectingRequest = { battleId: string };
  * Битва по HTTP. initBattle — вход в бой и heartbeat очереди: идущая битва, где
  * игрок активен (battle), иначе matchmaking (очередь, формирующаяся или идущая
  * битва, куда игрок принят; статус битвы — из battle, если она там уже есть).
- * Свойства и состояние — по id битвы.
+ * Свойства и состояние — по id битвы: нужен верный токен, профиль не запрашивается (TASK-29).
  */
 export class BattleController {
 
     constructor(
         private readonly responseAdapter: ResponseAdapter,
         private readonly authService: AuthService,
-        private readonly getProfileByUserUseCase: GetProfileByUserUseCase,
+        private readonly getProfileIdByUserUseCase: GetProfileIdByUserUseCase,
         private readonly battleClient: BattleClient,
         private readonly matchmakingClient: MatchmakingClient,
         private readonly jobService: JobService,
@@ -69,7 +71,7 @@ export class BattleController {
     async get(
         request: orchestrationProto.ProxyRequest,
     ): Promise<orchestrationProto.ProxyResponse> {
-        await this.profileId(request);
+        this.authorize(request);
         const {battleId} = parseQueryParams<battleProto.BattleIdRequest>(request.queryParams);
 
         return this.responseAdapter.ok(await this.battleClient.get({battleId}));
@@ -78,7 +80,7 @@ export class BattleController {
     async getProperties(
         request: orchestrationProto.ProxyRequest,
     ): Promise<orchestrationProto.ProxyResponse> {
-        await this.profileId(request);
+        this.authorize(request);
         const {battleId} = parseQueryParams<battleProto.BattleIdRequest>(request.queryParams);
 
         return this.responseAdapter.ok(await this.battleClient.getProperties({battleId}));
@@ -87,7 +89,7 @@ export class BattleController {
     async connectBot(
         request: orchestrationProto.ProxyRequest,
     ): Promise<orchestrationProto.ProxyResponse> {
-        await this.profileId(request);
+        this.authorize(request);
         const {battleId} = parseBody<BattleIdBody>(request.body);
 
         if (battleId) {
@@ -138,16 +140,17 @@ export class BattleController {
         return {...response, properties: {...properties, status}};
     }
 
-    private async profileId(request: orchestrationProto.ProxyRequest): Promise<string> {
+    /** Проверка токена — на каждый запрос, кэш id профиля её не заменяет. */
+    private authorize(request: orchestrationProto.ProxyRequest): { userId: UserId; accessToken: SessionAccessToken } {
         const accessToken = jwtFromProxyRequest(request);
-        const userId = this.authService.verifyAccessToken(accessToken);
-        const response = await this.getProfileByUserUseCase.execute(userId, accessToken);
 
-        if (!response?.profile?.id) {
-            throw new Error("Profile not found");
-        }
+        return {userId: this.authService.verifyAccessToken(accessToken), accessToken};
+    }
 
-        return response.profile.id;
+    private async profileId(request: orchestrationProto.ProxyRequest): Promise<string> {
+        const {userId, accessToken} = this.authorize(request);
+
+        return this.getProfileIdByUserUseCase.execute(userId, accessToken);
     }
 }
 

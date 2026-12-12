@@ -1,7 +1,7 @@
 import BattleController from "./battle.controller";
 import ResponseAdapter from "../adapter/response";
 import type AuthService from "../../auth/service";
-import type GetProfileByUserUseCase from "../../../application/use-cases/profile/get-profile-by-user";
+import type GetProfileIdByUserUseCase from "../../../application/use-cases/profile/get-profile-id-by-user";
 import type {BattleClient} from "../../grpc/clients/battle.client";
 import type {MatchmakingClient} from "../../grpc/clients/matchmaking.client";
 import type JobService from "../../job/service";
@@ -22,19 +22,19 @@ function build() {
     };
     const jobService = {enqueue: jest.fn().mockResolvedValue(1)};
     const authService = {verifyAccessToken: jest.fn().mockReturnValue({value: "u1"})};
-    const getProfileByUser = {execute: jest.fn().mockResolvedValue({profile: {id: "p1"}})};
+    const getProfileId = {execute: jest.fn().mockResolvedValue("p1")};
 
     const controller = new BattleController(
         new ResponseAdapter(),
         authService as unknown as AuthService,
-        getProfileByUser as unknown as GetProfileByUserUseCase,
+        getProfileId as unknown as GetProfileIdByUserUseCase,
         battleClient as unknown as BattleClient,
         matchmakingClient as unknown as MatchmakingClient,
         jobService as unknown as JobService,
         "bot.connecting-request",
     );
 
-    return {controller, battleClient, matchmakingClient, jobService};
+    return {controller, battleClient, matchmakingClient, jobService, authService, getProfileId};
 }
 
 const request = (body?: object, query: Record<string, string> = {}): orchestrationProto.ProxyRequest => ({
@@ -182,5 +182,30 @@ describe("BattleController", () => {
         await expect(controller.init({...request(), headers: []})).rejects.toThrow("Authorization header is missing");
         expect(battleClient.findActiveProperties).not.toHaveBeenCalled();
         expect(matchmakingClient.init).not.toHaveBeenCalled();
+    });
+
+    test("свойства, состояние и connectBot: токен проверяется, профиль не запрашивается (TASK-29)", async () => {
+        const {controller, authService, getProfileId} = build();
+
+        await controller.getProperties(request(undefined, {battleId: "b1"}));
+        await controller.get(request(undefined, {battleId: "b1"}));
+        await controller.connectBot(request({battleId: "b1"}));
+
+        expect(authService.verifyAccessToken).toHaveBeenCalledTimes(3);
+        expect(getProfileId.execute).not.toHaveBeenCalled();
+    });
+
+    test("неверный токен — отказ во всех методах, дальше запрос не идёт", async () => {
+        const {controller, authService, getProfileId, battleClient} = build();
+
+        authService.verifyAccessToken.mockImplementation(() => {
+            throw new Error("invalid token");
+        });
+
+        for (const method of ["init", "leave", "get", "getProperties", "connectBot"] as const) {
+            await expect(controller[method](request({battleId: "b1"}, {battleId: "b1"}))).rejects.toThrow("invalid token");
+        }
+        expect(getProfileId.execute).not.toHaveBeenCalled();
+        expect(battleClient.getProperties).not.toHaveBeenCalled();
     });
 });
