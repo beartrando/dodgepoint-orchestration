@@ -22,8 +22,8 @@ export class OrchestrationHandler {
 
             callback(null, response);
         } catch (err: any) {
-            logger.log(call.request);
-            // logger.log(err);
+            // Заголовки и тело не логируются: в них токены (TASK-17).
+            logger.warn({method: call.request.method, path: call.request.path, err}, "Proxy request failed");
             callbackError(callback, err);
         }
     };

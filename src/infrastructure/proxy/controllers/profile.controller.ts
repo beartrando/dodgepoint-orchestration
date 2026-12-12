@@ -7,7 +7,6 @@ import GetProfileByUserUseCase from "../../../application/use-cases/profile/get-
 import GetProfileUseCase from "../../../application/use-cases/profile/get-profile";
 import AuthService from "../../auth/service";
 import ProfileId from "../../../domain/profile/value-objects/profile-id.vo";
-import logger from "@shared/logger";
 import parseBody from "../utils/parse-body";
 import UpdateProfileUseCase, {UpdateProfileInput} from "../../../application/use-cases/profile/update-profile";
 
@@ -25,7 +24,6 @@ export class ProfileController {
     async getMe(
         request: orchestrationProto.ProxyRequest,
     ): Promise<orchestrationProto.ProxyResponse> {
-        logger.log(request);
         const accessToken = jwtFromProxyRequest(request);
         let userId;
         try {
@@ -35,7 +33,6 @@ export class ProfileController {
         }
 
         const profileResp = await this.getProfileByUserUseCase.execute(userId, accessToken);
-        logger.log(profileResp);
 
         return this.responseAdapter.ok(profileResp);
     }
